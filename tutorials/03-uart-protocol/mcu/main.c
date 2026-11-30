@@ -194,7 +194,6 @@ static void copy_sup_frame(sup_frame_t* dest, const sup_frame_t* src)
     }
 }
 
-
 /**
  * @brief Processes the content of a received SUP frame.
  * @param frame A pointer to the received frame to be processed.

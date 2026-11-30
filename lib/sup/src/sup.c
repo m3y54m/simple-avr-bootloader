@@ -131,8 +131,8 @@ void sup_handle_rx_byte(const uint8_t byte)
             break;
 
         case SUP_STATE_WAIT_ID:
-            rx_frame_state->frame.id = byte;
-            rx_frame_state->checksum = byte; // Start checksum calculation with ID
+            rx_frame_state->frame.id      = byte;
+            rx_frame_state->checksum      = byte; // Start checksum calculation with ID
             rx_frame_state->parsing_state = SUP_STATE_WAIT_PAYLOAD_SIZE;
             break;
 

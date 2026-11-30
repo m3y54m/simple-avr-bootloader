@@ -6,42 +6,42 @@
  * This bootloader demonstrates fundamental bootloader concepts by implementing
  * a simple boot process that can load a hardcoded application into flash memory.
  * It serves as an introduction to AVR self-programming and bootloader development.
- * 
+ *
  * Features:
  * - Detection of existing user application in flash
  * - Hardcoded "blinky" application embedded in bootloader
  * - Flash memory programming using AVR boot loader support
  * - LED status indication for bootloader operations
  * - Jump to user application after verification/loading
- * 
+ *
  * Boot Process:
  * 1. Disable watchdog timer to prevent unwanted resets
  * 2. Check if user application exists at 0x0000
  * 3. If no application found: Load hardcoded blinky application
  * 4. If loading fails: Enter error indication loop
  * 5. Jump to user application at 0x0000
- * 
+ *
  * Memory Layout (ATmega328P):
  * - User Application: 0x0000 - 0x77FF (30KB)
  * - Bootloader:       0x7800 - 0x7FFF (2KB)
- * 
+ *
  * LED Indication Patterns:
  * - Loading: 3 blinks, 1 second interval
  * - Failure: 5 rapid blinks, 200ms interval, repeating
- * 
+ *
  * Hardcoded Application:
  * - Type: LED blinky at 5Hz on PB5
  * - Size: 162 bytes
  * - Storage: PROGMEM (bootloader flash space)
- * 
+ *
  * @note This is an educational implementation demonstrating bootloader basics
  * @note The hardcoded application is stored in bootloader's flash memory
  * @note No communication protocol - application is always the same
- * 
+ *
  * @warning This code is provided for educational purposes only and is not
  * intended for production use. Use at your own risk. No warranty is provided.
  * @warning Improper use may corrupt flash memory or brick your microcontroller
- * 
+ *
  * @author m3y54m
  * @version 1.0.0
  * @date 2025
