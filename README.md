@@ -55,10 +55,13 @@ AVR microcontrollers have a clever feature called **self-programming** - they ca
 ├── firmware/
 │   ├── bootloader/         Complete UART bootloader
 │   └── app/                Sample user application that can request an update
+├── scripts/                Dev setup helpers (simavr build for Linux/macOS/Windows, format check)
 ├── tools/uploader/         Python package: SUP host library + `avr-sup-upload` CLI
 ├── tests/host/             Unit tests for lib/ built with the native compiler
 ├── docs/                   Protocol spec, memory map, FAQ
 ├── .github/workflows/      CI: firmware build, host tests, Python, clang-format, releases
+├── mise.toml / mise.lock   Pinned dev tools and tasks (`mise run bootstrap`, `build`, `test`, `check`)
+├── bin/mise                Launcher that installs the pinned mise (Linux/macOS)
 ├── CMakeLists.txt          Top-level build (adds lib/, tutorials/, firmware/)
 └── CMakePresets.json       `default` (and `windows-mingw`) configure/build presets
 ```
@@ -85,7 +88,41 @@ Reference documentation:
 - **Programmer**: USBasp (or any AVRDUDE-compatible programmer)
 - **Build tools**: CMake ≥ 3.21, Python ≥ 3.9 (for the host tools)
 
-On Debian/Ubuntu: `sudo apt install gcc-avr binutils-avr avr-libc avrdude cmake`
+### Prerequisites by platform
+
+The AVR compiler is deliberately **not** managed by mise: different avr-gcc versions generate different machine
+code, and the tutorials show byte-exact output. Install it from your system package manager:
+
+| OS | Install |
+|----|---------|
+| Debian/Ubuntu | `sudo apt install gcc-avr binutils-avr avr-libc avrdude cmake` |
+| macOS | `brew tap osx-cross/avr && brew install avr-gcc avr-binutils avrdude cmake` |
+| Windows | An [AVR 8-bit GNU toolchain](https://github.com/ZakKemble/avr-gcc-build/releases) on `PATH`, plus MinGW Makefiles (e.g. from [MSYS2](https://www.msys2.org)) |
+
+### Developer setup with mise (optional but recommended)
+
+[mise](https://mise.jdx.dev) installs pinned CMake, Python and avrdude versions (see [`mise.toml`](mise.toml) and
+the checksummed [`mise.lock`](mise.lock)) and builds the [simavr](https://github.com/buserror/simavr) **v1.8** AVR
+simulator once, because simavr publishes no binaries and Debian/Ubuntu still ship the older 1.6.
+
+```bash
+./bin/mise run bootstrap   # Linux/macOS, installs the pinned mise on first use; or: mise run bootstrap
+mise run build             # all firmware images -> build/
+mise run test              # host C tests + Python tests
+mise run check             # ruff + clang-format
+```
+
+`bootstrap` is a one-time step (re-running it takes a fraction of a second). Besides what mise installs, building
+simavr needs a C compiler, `git`, `make`, `pkg-config` and libelf:
+
+| OS | Install before `mise run bootstrap` |
+|----|-------------------------------------|
+| Debian/Ubuntu | `sudo apt install build-essential git pkg-config libelf-dev` |
+| macOS | `xcode-select --install && brew install pkg-config libelf` |
+| Windows | [MSYS2](https://www.msys2.org) (`winget install --id MSYS2.MSYS2`), updated once with `pacman -Syu`; the bootstrap script installs the rest inside it. Set `MSYS2_ROOT` if it is not in `C:\msys64`. |
+
+simavr ends up in `.tools/simavr` (git-ignored) and mise puts it on `PATH`; `SIMAVR_ROOT` points to it. The
+pinned tag is verified against its commit hash. Set `FORCE=1` to rebuild it.
 
 ## Quick Start
 
@@ -131,6 +168,9 @@ avr-sup-upload --port /dev/ttyUSB0 --file build/firmware/app.bin
 See [firmware/README.md](firmware/README.md) for how the update works.
 
 ## Development
+
+With [mise](#developer-setup-with-mise-optional-but-recommended): `mise run test` and `mise run check`.
+Without it:
 
 ```bash
 # C unit tests for lib/ (native compiler)

@@ -18,11 +18,22 @@ Thanks for helping improve this tutorial! Please keep changes small and focused.
 
 ## Before opening a pull request
 
+With [mise](README.md#developer-setup-with-mise-optional-but-recommended): `mise run bootstrap` once, then
+`mise run build && mise run test && mise run check`. Without mise:
+
 ```bash
 cmake --preset default && cmake --build --preset default
 cmake -S tests/host -B build-host-tests && cmake --build build-host-tests && ctest --test-dir build-host-tests
 pip install -e "tools/uploader[dev]" && pytest tools/uploader && ruff check . && ruff format --check .
 ```
+
+## Dev tools
+
+- Tool versions live in [`mise.toml`](mise.toml) and are locked with checksums in [`mise.lock`](mise.lock). After
+  changing a version run `mise lock --platform linux-x64,linux-arm64,macos-x64,macos-arm64,windows-x64` and commit both.
+- simavr is pinned by tag **and** commit hash in [`scripts/build-simavr.sh`](scripts/build-simavr.sh); update both
+  together. The `Dev environment` workflow builds it on Linux, macOS and Windows.
+- The AVR compiler is intentionally not pinned in mise (see the README), so CI and docs keep matching.
 
 ## Releases
 

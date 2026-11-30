@@ -22,8 +22,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `.vscode/extensions.json` with recommended extensions.
 - Host unit tests for `lib/sup` (`tests/host`) and pytest tests for the Python package.
 - CI workflows for host tests, Python lint and tests, clang-format checks, and tagged releases.
+- `mise.toml` and `mise.lock` (CMake, Python, avrdude) with `bootstrap`, `build`, `test` and `check` tasks, a committed
+  `bin/mise` launcher, and `scripts/build-simavr.{sh,ps1}`, which build simavr v1.8 (pinned by commit) from source on
+  Linux, macOS and Windows (MSYS2) into `.tools/simavr`.
+- `Dev environment` CI workflow that runs the bootstrap on Linux, macOS and Windows.
 
 ### Fixed
+- Host unit tests no longer enable ASan/UBSan on Windows (MinGW has no runtime for them).
 - Tutorial 01 manual build commands now pass `-DF_CPU`, so they reproduce the CMake-built `blinky.bin`.
 - Tutorial 02 README code and behavior description now match `main.c` (PROGMEM image, `load_blinky_app()`,
   interrupt vector handling, one LED blink per programmed page).

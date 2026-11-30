@@ -1,0 +1,71 @@
+name: Dev environment
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  bootstrap:
+    name: mise bootstrap (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      # System prerequisites for building simavr (see README "Prerequisites").
+      - name: Install prerequisites (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git pkg-config libelf-dev gcc-avr binutils-avr avr-libc
+
+      - name: Install prerequisites (macOS)
+        if: runner.os == 'macOS'
+        run: brew install pkg-config libelf
+
+      - name: Install prerequisites (Windows)
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            base-devel
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-make
+            mingw-w64-ucrt-x86_64-libelf
+            mingw-w64-ucrt-x86_64-pkgconf
+
+      - name: Point scripts/build-simavr.ps1 at MSYS2
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "MSYS2_ROOT=${{ steps.msys2.outputs.msys2-location }}" >> $env:GITHUB_ENV
+
+      - name: Cache simavr build
+        uses: actions/cache@v4
+        with:
+          path: .tools/simavr
+          key: simavr-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-simavr.sh') }}
+
+      - uses: jdx/mise-action@v5.4.0
+        with:
+          install: true
+          cache: true
+
+      - name: Bootstrap (builds simavr, installs Python tools)
+        run: mise run bootstrap
+
+      - name: Build, test and check (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mise run build
+          mise run test
+          mise run check
