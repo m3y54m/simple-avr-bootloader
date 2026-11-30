@@ -21,7 +21,7 @@ Protocol Frame Format:
 """
 
 import enum
-from typing import NamedTuple, Optional
+from typing import NamedTuple
 
 # --- Protocol Constants ---
 SOF = 0xA1
@@ -75,7 +75,7 @@ class SupParser:
     """
 
     def __init__(self):
-        self._last_error: Optional[SupParsingResult] = None
+        self._last_error: SupParsingResult | None = None
         self._reset_state()
 
     def _reset_state(self) -> None:
@@ -87,7 +87,7 @@ class SupParser:
         self._payload_index: int = 0
         self._calculated_checksum: int = 0
 
-    def handle_rx_byte(self, byte: int) -> Optional[SupFrame]:
+    def handle_rx_byte(self, byte: int) -> SupFrame | None:
         """
         Processes a single received byte.
 
@@ -151,7 +151,7 @@ class SupParser:
 
         return None
 
-    def get_last_error(self) -> Optional[SupParsingResult]:
+    def get_last_error(self) -> SupParsingResult | None:
         """Returns the result of the last completed parsing attempt."""
         return self._last_error
 

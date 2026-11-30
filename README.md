@@ -86,7 +86,7 @@ Reference documentation:
 - **Compiler**: AVR-GCC toolchain
 - **Target MCU**: ATmega328P with 16MHz external crystal (Arduino Uno, Nano, or compatible ATmega328P board)
 - **Programmer**: USBasp (or any AVRDUDE-compatible programmer)
-- **Build tools**: CMake ≥ 3.21, Python ≥ 3.9 (for the host tools)
+- **Build tools**: CMake ≥ 3.21, Python ≥ 3.10 (for the host tools)
 
 ### Prerequisites by platform
 

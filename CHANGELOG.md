@@ -28,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `Dev environment` CI workflow that runs the bootstrap on Linux, macOS and Windows.
 
 ### Fixed
+- Python tools CI no longer fails on `ubuntu-latest` (Ubuntu 26.04 has no Python 3.9); the minimum Python is now 3.10.
 - Host unit tests no longer enable ASan/UBSan on Windows (MinGW has no runtime for them).
 - Tutorial 01 manual build commands now pass `-DF_CPU`, so they reproduce the CMake-built `blinky.bin`.
 - Tutorial 02 README code and behavior description now match `main.c` (PROGMEM image, `load_blinky_app()`,
