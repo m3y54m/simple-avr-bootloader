@@ -21,7 +21,7 @@ Protocol Frame Format:
 """
 
 import enum
-from typing import Optional, NamedTuple
+from typing import NamedTuple, Optional
 
 # --- Protocol Constants ---
 SOF = 0xA1
@@ -31,6 +31,7 @@ MAX_PAYLOAD_SIZE = 128
 
 class SupId(enum.IntEnum):
     """SUP Frame Identifiers"""
+
     ACK = 0x01
     NACK = 0x02
     DATA = 0x03
@@ -39,6 +40,7 @@ class SupId(enum.IntEnum):
 
 class SupParsingResult(enum.Enum):
     """Result of a frame parsing attempt"""
+
     PENDING = 0
     SUCCESS = 1
     ERROR_SIZE = 2
@@ -48,6 +50,7 @@ class SupParsingResult(enum.Enum):
 
 class SupParsingState(enum.Enum):
     """Internal states for the frame parsing state machine"""
+
     WAIT_SOF = 0
     WAIT_ID = 1
     WAIT_PAYLOAD_SIZE = 2
@@ -58,6 +61,7 @@ class SupParsingState(enum.Enum):
 
 class SupFrame(NamedTuple):
     """Represents a successfully parsed SUP frame."""
+
     frame_id: SupId
     payload: bytes
 
@@ -98,12 +102,12 @@ class SupParser:
             if byte == SOF:
                 self._reset_state()
                 self._state = SupParsingState.WAIT_ID
-        
+
         elif self._state == SupParsingState.WAIT_ID:
             self._frame_id = byte
             self._calculated_checksum = byte
             self._state = SupParsingState.WAIT_PAYLOAD_SIZE
-        
+
         elif self._state == SupParsingState.WAIT_PAYLOAD_SIZE:
             if byte > MAX_PAYLOAD_SIZE:
                 self._last_error = SupParsingResult.ERROR_SIZE
@@ -115,22 +119,22 @@ class SupParser:
                     self._state = SupParsingState.WAIT_CHECKSUM
                 else:
                     self._state = SupParsingState.GET_PAYLOAD
-        
+
         elif self._state == SupParsingState.GET_PAYLOAD:
             self._payload.append(byte)
             self._calculated_checksum = (self._calculated_checksum + byte) & 0xFF
             if len(self._payload) >= self._payload_size:
                 self._state = SupParsingState.WAIT_CHECKSUM
-        
+
         elif self._state == SupParsingState.WAIT_CHECKSUM:
             if byte == self._calculated_checksum:
                 self._state = SupParsingState.WAIT_EOF
             else:
                 self._last_error = SupParsingResult.ERROR_CHECKSUM
                 self._reset_state()
-        
+
         elif self._state == SupParsingState.WAIT_EOF:
-            self._state = SupParsingState.WAIT_SOF # Reset for next frame
+            self._state = SupParsingState.WAIT_SOF  # Reset for next frame
             if byte == EOF:
                 self._last_error = SupParsingResult.SUCCESS
                 try:
@@ -160,7 +164,7 @@ def _calculate_checksum(frame_id: int, payload: bytes) -> int:
     return checksum
 
 
-def create_frame(frame_id: SupId, payload: bytes = b'') -> bytes:
+def create_frame(frame_id: SupId, payload: bytes = b"") -> bytes:
     """
     Constructs a complete SUP frame.
 
@@ -179,7 +183,7 @@ def create_frame(frame_id: SupId, payload: bytes = b'') -> bytes:
         raise ValueError(f"Payload size {payload_size} exceeds maximum of {MAX_PAYLOAD_SIZE}")
 
     checksum = _calculate_checksum(frame_id.value, payload)
-    
+
     frame = bytearray()
     frame.append(SOF)
     frame.append(frame_id.value)
@@ -187,7 +191,7 @@ def create_frame(frame_id: SupId, payload: bytes = b'') -> bytes:
     frame.extend(payload)
     frame.append(checksum)
     frame.append(EOF)
-    
+
     return bytes(frame)
 
 

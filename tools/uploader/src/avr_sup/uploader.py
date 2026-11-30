@@ -2,11 +2,11 @@
 
 This script implements a small firmware upload client that sends a
 CMD_FW_UPDATE frame followed by DATA frames containing the firmware
-binary. It uses the local `sup` module (same protocol as the MCU) to
+binary. It uses the `avr_sup.sup` module (same protocol as the MCU) to
 build and parse frames.
 
 Usage:
-    python main.py --port COM9 --baud 57600 --file blinky.bin --trace
+    avr-sup-upload --port COM9 --baud 57600 --file build/tutorials/01-blinky/blinky.bin --trace
 
 The script expects the bootloader on the MCU to reply with ACK frames
 for command and each data chunk. It will retry frames on timeout up to
@@ -16,18 +16,17 @@ for command and each data chunk. It will retry frames on timeout up to
 from __future__ import annotations
 
 import argparse
+import logging
+import os
 import sys
 import time
-import logging
-from typing import Optional
 
 try:
     import serial
 except Exception:  # pragma: no cover - runtime environment may not have pyserial
     serial = None
 
-import sup
-
+from . import sup
 
 MAX_RETRIES = 3
 ACK_TIMEOUT = 2.0  # seconds to wait for ACK/NACK for each frame
@@ -39,9 +38,7 @@ def open_serial(port: str, baud: int, timeout: float = 0.01):
     return serial.Serial(port=port, baudrate=baud, timeout=timeout)
 
 
-def read_frame_with_parser(
-    ser, parser: sup.SupParser, timeout: float
-) -> Optional[sup.SupFrame]:
+def read_frame_with_parser(ser, parser: sup.SupParser, timeout: float) -> sup.SupFrame | None:
     """Read bytes from serial and feed parser until a frame is returned or timeout."""
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -74,7 +71,7 @@ def read_frame_with_parser(
 def send_frame_and_wait_ack(
     ser,
     frame_bytes: bytes,
-    expected_ack_for: Optional[sup.SupId],
+    expected_ack_for: sup.SupId | None,
     parser: sup.SupParser,
 ) -> bool:
     """Send a SUP frame and wait for an ACK (optionally checking payload).
@@ -86,11 +83,7 @@ def send_frame_and_wait_ack(
         logging.debug("TX frame (%d bytes): %s", len(frame_bytes), frame_bytes.hex(" "))
         # If it's a well-formed SUP frame, additionally log parsed fields (id/payload)
         try:
-            if (
-                len(frame_bytes) >= 6
-                and frame_bytes[0] == sup.SOF
-                and frame_bytes[-1] == sup.EOF
-            ):
+            if len(frame_bytes) >= 6 and frame_bytes[0] == sup.SOF and frame_bytes[-1] == sup.EOF:
                 tx_id = frame_bytes[1]
                 tx_size = frame_bytes[2]
                 tx_payload = frame_bytes[3 : 3 + tx_size]
@@ -111,9 +104,7 @@ def send_frame_and_wait_ack(
         ser.flush()
         frame = read_frame_with_parser(ser, parser, ACK_TIMEOUT)
         if frame is None:
-            print(
-                f"No response (timeout) after sending frame, attempt {attempt}/{MAX_RETRIES}"
-            )
+            print(f"No response (timeout) after sending frame, attempt {attempt}/{MAX_RETRIES}")
             continue
 
         if frame.frame_id == sup.SupId.ACK:
@@ -182,9 +173,7 @@ def upload_firmware(port: str, baud: int, firmware: bytes) -> bool:
         if final is not None and final.frame_id == sup.SupId.ACK:
             print("Received final ACK from target")
         else:
-            print(
-                "No final ACK received (this may be acceptable depending on bootloader)."
-            )
+            print("No final ACK received (this may be acceptable depending on bootloader).")
 
         return True
     finally:
@@ -192,12 +181,8 @@ def upload_firmware(port: str, baud: int, firmware: bytes) -> bool:
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(
-        description="SUP firmware uploader for the AVR bootloader"
-    )
-    p.add_argument(
-        "--port", required=True, help="Serial port (e.g. COM3 or /dev/ttyUSB0)"
-    )
+    p = argparse.ArgumentParser(description="SUP firmware uploader for the AVR bootloader")
+    p.add_argument("--port", required=True, help="Serial port (e.g. COM3 or /dev/ttyUSB0)")
     p.add_argument("--baud", type=int, default=57600, help="Baud rate (default: 57600)")
     p.add_argument(
         "--trace",
@@ -206,8 +191,8 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--file",
-        required=False,
-        help="Path to firmware binary file to upload (e.g. blinky.bin). If omitted, the loader will try to use 'blinky.bin' located next to this script.",
+        required=True,
+        help="Path to the raw firmware binary (.bin) to upload",
     )
     return p.parse_args()
 
@@ -220,46 +205,13 @@ def main() -> None:
         format="%(asctime)s %(levelname)s: %(message)s",
     )
     try:
-        # Determine firmware file path: CLI overrides default next-to-script blinky.bin
-        import os
+        firmware_path = os.path.abspath(args.file)
+        logging.debug("Using firmware file: %s", firmware_path)
 
-        firmware_path = None
-        if getattr(args, "file", None):
-            # Try the path the user provided first (may be relative to cwd)
-            candidate = args.file
-            if os.path.exists(candidate):
-                firmware_path = os.path.abspath(candidate)
-            else:
-                # Fallback: try resolving relative to the script directory
-                alt = os.path.join(os.path.dirname(__file__), args.file)
-                if os.path.exists(alt):
-                    firmware_path = os.path.abspath(alt)
-                else:
-                    # Also try joining with cwd explicitly for clarity
-                    alt2 = os.path.join(os.getcwd(), args.file)
-                    if os.path.exists(alt2):
-                        firmware_path = os.path.abspath(alt2)
-
-        if firmware_path is None:
-            # If user didn't supply file or lookups above failed, try default blinky.bin next to script
-            default_path = os.path.join(os.path.dirname(__file__), "blinky.bin")
-            if os.path.exists(default_path):
-                firmware_path = os.path.abspath(default_path)
-
-        if firmware_path is None:
-            print(
-                "No firmware file provided and default 'blinky.bin' not found next to loader.py. Use --file <path>."
-            )
-            sys.exit(4)
-
-        if getattr(args, "trace", False):
-            logging.debug("Using firmware file: %s", firmware_path)
-
-        # Load firmware from determined path
         try:
             with open(firmware_path, "rb") as f:
                 firmware_bytes = f.read()
-        except Exception as e:
+        except OSError as e:
             print(f"Failed to read firmware file '{firmware_path}': {e}")
             sys.exit(4)
 

@@ -1,147 +1,44 @@
-import serial
+"""Tutorial 03 — talk to the MCU demo over the Simple UART Protocol (SUP).
+
+Sends one DATA frame and prints every SUP frame the MCU sends back.
+
+Requires the shared host package:  pip install -e tools/uploader
+Usage:                             python main.py --port /dev/ttyUSB0
+"""
+
+import argparse
 import time
 
-# SUP Protocol Constants
-SUP_SOF = 0xA1
-SUP_EOF = 0xE9
-SUP_MAX_PAYLOAD_SIZE = 128
+import serial
 
-# SUP Frame IDs
-SUP_ID_ACK = 0x01  # Acknowledgment for received frame
-SUP_ID_NACK = 0x02  # Negative Acknowledgment for received frame
-SUP_ID_DATA = 0x03  # Binary data chunk transfer
-SUP_ID_CMD_FW_UPDATE = 0x11  # Firmware Update Command
-
-
-# SUP Protocol Functions
-def calculate_checksum(payload_size, id, payload):
-    """Calculates the checksum for a SUP frame."""
-    checksum = payload_size + id
-    for byte in payload:
-        checksum += byte
-    return checksum & 0xFF  # Ensure checksum is a single byte
-
-
-def create_sup_frame(id, payload=b""):
-    """Creates a complete SUP frame as a bytearray."""
-    payload_size = len(payload)
-    if payload_size > SUP_MAX_PAYLOAD_SIZE:
-        raise ValueError(
-            f"Payload size ({payload_size}) exceeds max limit ({SUP_MAX_PAYLOAD_SIZE})"
-        )
-
-    checksum = calculate_checksum(payload_size, id, payload)
-
-    frame = bytearray()
-    frame.append(SUP_SOF)
-    frame.append(id)
-    frame.append(payload_size)
-    frame.extend(payload)
-    frame.append(checksum)
-    frame.append(SUP_EOF)
-
-    return frame
-
-
-def parse_sup_frames(buffer: bytearray):
-    """Parse a byte buffer and return a list of full SUP frames (each as bytearray).
-
-    A SUP frame has the structure:
-      SOF(1) ID(1) SIZE(1) PAYLOAD(SIZE) CHECKSUM(1) EOF(1)
-
-    This function extracts complete frames and skips incomplete or corrupted segments.
-    """
-    frames = []
-    i = 0
-    buf_len = len(buffer)
-    while i < buf_len:
-        # find next SOF
-        if buffer[i] != SUP_SOF:
-            i += 1
-            continue
-
-        # need at least SOF + ID + SIZE + CHECKSUM + EOF => 5 bytes (with 0 payload)
-        if i + 5 > buf_len:
-            # incomplete header/short tail -- wait for more bytes
-            break
-
-        # read size
-        payload_size = buffer[i + 2]
-        total_len = payload_size + 5  # SOF, ID, SIZE, PAYLOAD, CHK, EOF => payload+5
-
-        # check if full frame is present
-        if i + total_len > buf_len:
-            # incomplete frame
-            break
-
-        # check EOF marker
-        if buffer[i + total_len - 1] != SUP_EOF:
-            # malformed frame: skip this SOF and continue searching
-            i += 1
-            continue
-
-        # extract full frame
-        frame = bytearray(buffer[i : i + total_len])
-        frames.append(frame)
-
-        # advance index past this frame
-        i += total_len
-
-    return frames
+from avr_sup import sup
 
 
 def main():
-    """Main function to demonstrate communication with the AVR."""
-    # Configure the serial port
-    ser = serial.Serial(
-        port="COM9",  # Change to your COM port (e.g., '/dev/ttyACM0' on Linux)
-        baudrate=57600,
-        parity=serial.PARITY_NONE,
-        stopbits=serial.STOPBITS_ONE,
-        bytesize=serial.EIGHTBITS,
-        timeout=1,
-    )
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--port", required=True, help="Serial port (e.g. COM9 or /dev/ttyUSB0)")
+    parser.add_argument("--baud", type=int, default=57600, help="Baud rate (default: 57600)")
+    args = parser.parse_args()
 
-    print(f"Connected to {ser.name}")
+    with serial.Serial(port=args.port, baudrate=args.baud, timeout=0.1) as ser:
+        print(f"Connected to {ser.name}")
 
-    try:
-        # Example 1: Send a simple message to the AVR
-        demo_id = SUP_ID_DATA
-        demo_payload = bytearray([0x44, 0x55, 0x66, 0x77])
-
-        tx_frame = create_sup_frame(demo_id, demo_payload)
-        print(f"Sending frame:\r\n  {[f'{b:02X}' for b in tx_frame]}")
+        tx_frame = sup.create_data_frame(bytes([0x44, 0x55, 0x66, 0x77]))
+        print(f"Sending frame:\n  {tx_frame.hex(' ').upper()}")
         ser.write(tx_frame)
 
-        # Wait for a response from the AVR
-        time.sleep(0.5)
+        rx_parser = sup.SupParser()
+        deadline = time.time() + 1.0
+        received = 0
+        while time.time() < deadline:
+            for byte in ser.read(64):
+                frame = rx_parser.handle_rx_byte(byte)
+                if frame is not None:
+                    received += 1
+                    print(f"Received {frame.frame_id.name}: {frame.payload.hex(' ').upper()}")
 
-        rx_buffer = bytearray()
-        while ser.in_waiting > 0:
-            rx_buffer.extend(ser.read(ser.in_waiting))
-            time.sleep(0.1)  # Give some time for more data to arrive
-
-        if rx_buffer:
-            # split into SUP frames (there may be multiple concatenated frames)
-            parsed = parse_sup_frames(rx_buffer)
-            if parsed:
-                print("Received frames:")
-                for f in parsed:
-                    print(f"  {[f'{b:02X}' for b in f]}")
-            else:
-                # fallback: print raw buffer if no valid frames found
-                print(f"Received bytes (raw): {[f'{b:02X}' for b in rx_buffer]}")
-        else:
-            print("No response from AVR.")
-
-    except serial.SerialException as e:
-        print(f"Serial communication error: {e}")
-    except Exception as e:
-        print(f"An error occurred: {e}")
-    finally:
-        if ser.is_open:
-            ser.close()
-            print("Serial port closed.")
+        if received == 0:
+            print(f"No valid frame received (last parser state: {rx_parser.get_last_error()})")
 
 
 if __name__ == "__main__":
