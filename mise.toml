@@ -1,0 +1,64 @@
+# Developer environment: `mise run bootstrap` once, then `mise run build` / `mise run test`.
+# New to mise? https://mise.jdx.dev  (Linux/macOS: `./bin/mise <task>` works without installing it)
+#
+# Not managed here: the AVR compiler and libc (avr-gcc, avr-libc). Different compiler versions
+# produce different machine code, and the tutorials show byte-exact output, so keep using your
+# system package (see README). A C compiler + libelf are also needed once to build simavr.
+
+[tools]
+cmake = "3.31"
+python = "3.12"
+
+# avrdude: pick the matching release asset per platform (autodetection chose the 32-bit Linux build).
+# The macOS build is x86-64 only and runs on Apple Silicon through Rosetta.
+[tools."github:avrdudes/avrdude"]
+version = "8.3"
+
+[tools."github:avrdudes/avrdude".platforms]
+linux-x64 = { asset_pattern = "avrdude_v8.3_Linux_64bit.tar.gz" }
+linux-arm64 = { asset_pattern = "avrdude_v8.3_Linux_ARM64.tar.gz" }
+macos-x64 = { asset_pattern = "avrdude_v8.3_macOS_64bit.tar.gz" }
+macos-arm64 = { asset_pattern = "avrdude_v8.3_macOS_64bit.tar.gz" }
+windows-x64 = { asset_pattern = "avrdude-v8.3-windows-x64.zip" }
+
+[env]
+SIMAVR_ROOT = "{{config_root}}/.tools/simavr"
+_.path = ["{{config_root}}/.tools/simavr/bin"]
+_.python.venv = { path = ".venv", create = true }
+
+[tasks.setup-simavr]
+description = "Build simavr v1.8 from source into .tools/simavr (no-op once built)"
+run = "bash scripts/build-simavr.sh"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-simavr.ps1"
+
+[tasks.setup-python]
+description = "Install the host tools and linters into .venv"
+run = 'pip install -e "tools/uploader[dev]" clang-format==23.1.5'
+
+[tasks.bootstrap]
+description = "One-time setup of the whole dev environment"
+depends = ["setup-simavr", "setup-python"]
+run = "echo Dev environment ready. Next: mise run build, mise run test"
+
+[tasks.build]
+description = "Build all firmware images into build/"
+run = ["cmake --preset default", "cmake --build --preset default"]
+run_windows = ["cmake --preset windows-mingw", "cmake --build --preset windows-mingw"]
+
+[tasks.test]
+description = "Run host C unit tests and Python tests"
+depends = ["setup-python"]
+run = [
+  "cmake -S tests/host -B build-host-tests",
+  "cmake --build build-host-tests",
+  "ctest --test-dir build-host-tests --output-on-failure",
+  "pytest tools/uploader",
+]
+
+[tasks.check]
+description = "Lint and format checks (ruff, clang-format)"
+depends = ["setup-python"]
+run = ["ruff check .", "ruff format --check .", "python scripts/check-format.py"]
+
+[settings]
+lockfile = true

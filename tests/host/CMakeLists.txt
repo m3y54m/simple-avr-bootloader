@@ -12,7 +12,12 @@ set(LIB_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../lib)
 
 add_executable(test_sup test_sup.c ${LIB_DIR}/sup/src/sup.c)
 target_include_directories(test_sup PRIVATE ${LIB_DIR}/sup/include)
-target_compile_options(test_sup PRIVATE -Wall -Wextra -Werror -fsanitize=address,undefined)
-target_link_options(test_sup PRIVATE -fsanitize=address,undefined)
+target_compile_options(test_sup PRIVATE -Wall -Wextra -Werror)
+
+# MinGW's GCC has no ASan/UBSan runtime.
+if(NOT WIN32)
+  target_compile_options(test_sup PRIVATE -fsanitize=address,undefined)
+  target_link_options(test_sup PRIVATE -fsanitize=address,undefined)
+endif()
 
 add_test(NAME sup COMMAND test_sup)

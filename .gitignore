@@ -24,3 +24,6 @@ build-host-tests/
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Tools built or installed by mise (simavr)
+.tools/
