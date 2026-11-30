@@ -16,6 +16,9 @@ __pycache__/
 .clangd
 compile_commands.json
 
+# Host unit test build
+build-host-tests/
+
 # Python tooling
 *.egg-info/
 .venv/
