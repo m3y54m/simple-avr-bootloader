@@ -18,10 +18,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Existing C and Python sources were reformatted (whitespace-only; firmware images are byte-identical).
 
 ### Added
-- `CMakePresets.json`, `.editorconfig`, `ruff.toml`, `CONTRIBUTING.md`.
+- `CMakePresets.json` (`default` and `windows-mingw` presets), `.editorconfig`, `ruff.toml`, `CONTRIBUTING.md`,
+  `.vscode/extensions.json` with recommended extensions.
 - Host unit tests for `lib/sup` (`tests/host`) and pytest tests for the Python package.
 - CI workflows for host tests, Python lint and tests, clang-format checks, and tagged releases.
 
+### Fixed
+- Tutorial 01 manual build commands now pass `-DF_CPU`, so they reproduce the CMake-built `blinky.bin`.
+- Tutorial 02 README code and behavior description now match `main.c` (PROGMEM image, `load_blinky_app()`,
+  interrupt vector handling, one LED blink per programmed page).
+- Memory map doc: correct bootloader sizes and why the 2 KB boot section is required.
+
 ### Removed
+- `.vscode/cmake-kits.json` (superseded by `CMakePresets.json`, which VS Code CMake Tools uses automatically).
 - Prebuilt `firmware-upload-tool/blinky.bin` (build it with `cmake --build --preset default`).
 - `all_clean_build` target (use `cmake --build build --target clean`).

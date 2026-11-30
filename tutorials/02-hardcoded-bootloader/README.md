@@ -16,139 +16,137 @@ This example shows how a bootloader can:
 
 This is the foundation of all bootloader operations - the ability to write new code to flash and execute it.
 
-### The Implementation
+### The Embedded Application
 
 ```c
-#define F_CPU 16000000UL
-
-#include <avr/io.h>
-#include <util/delay.h>
-#include <avr/boot.h>
-#include <avr/interrupt.h>
-#include <avr/pgmspace.h>
-
-// This array contains the exact binary we generated in the previous step
-// It's the compiled blinky program stored as raw data
-uint8_t hardcoded_blinky_bin[] = {
+// The exact 162-byte blinky.bin from tutorial 01, stored in flash (PROGMEM)
+// so it does not take up any of the 2 KB of SRAM.
+static const uint8_t hardcoded_blinky_bin[] PROGMEM = {
     0x0C, 0x94, 0x34, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94,
-    0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00,
-    0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94,
-    0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00,
-    0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94,
-    0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x0C, 0x94, 0x3E, 0x00, 0x11, 0x24, 0x1F, 0xBE,
-    0xCF, 0xEF, 0xD8, 0xE0, 0xDE, 0xBF, 0xCD, 0xBF, 0x0E, 0x94, 0x40, 0x00, 0x0C, 0x94, 0x4F, 0x00, 0x0C, 0x94,
-    0x00, 0x00, 0x25, 0x9A, 0x90, 0xE2, 0x85, 0xB1, 0x89, 0x27, 0x85, 0xB9, 0x2F, 0xEF, 0x31, 0xEE, 0x84, 0xE0,
+    /* ... */
     0x21, 0x50, 0x30, 0x40, 0x80, 0x40, 0xE1, 0xF7, 0x00, 0xC0, 0x00, 0x00, 0xF3, 0xCF, 0xF8, 0x94, 0xFF, 0xCF};
 ```
 
-**What's happening**: We've embedded the complete blinky binary (from the previous section) as a data array in our bootloader. This is like having a firmware image built into the bootloader itself.
+**What's happening**: We've embedded the complete blinky binary (from the previous tutorial) as a constant array in the bootloader. Because the array is in `PROGMEM`, it is read with `pgm_read_word()`/`pgm_read_byte()` instead of a normal pointer dereference.
+
+### Checking for an Application
+
+```c
+static bool user_app_exists(void)
+{
+    // Erased flash reads 0xFFFF; a real application starts with a jump instruction.
+    uint16_t app_start_word = pgm_read_word(USER_APP_START_ADDR);
+    return (app_start_word != FLASH_EMPTY_WORD);
+}
+```
 
 ### The Self-Programming Function
 
-The heart of any bootloader is the ability to write to flash memory:
+The heart of any bootloader is writing to flash memory, one page (`SPM_PAGESIZE` = 128 bytes on the ATmega328P) at a time:
 
 ```c
-/**
- * @brief Programs binary data to flash memory using AVR self-programming
- * 
- * This demonstrates the core bootloader functionality - taking a binary
- * file and writing it to the microcontroller's flash memory.
- */
-void write_program(const uint32_t address, const uint8_t *program_buffer, const uint32_t program_buffer_size)
+static bool load_blinky_app(void)
 {
-  // Disable interrupts - flash programming is timing-critical
-  uint8_t sreg_last_state = SREG;
-  cli();
+    uint16_t app_size  = sizeof(hardcoded_blinky_bin);
+    uint8_t  num_pages = (app_size + SPM_PAGESIZE - 1) / SPM_PAGESIZE; // round up
 
-  eeprom_busy_wait(); // Ensure EEPROM operations are complete
-
-  // Flash memory must be programmed page by page (128 bytes on ATmega328P)
-  for (uint32_t current_page_address = address;
-       current_page_address < (address + program_buffer_size);
-       current_page_address += SPM_PAGESIZE)
-  {
-    // Step 1: Erase the page (set all bits to 1)
-    boot_page_erase(current_page_address);
-    boot_spm_busy_wait();
-
-    // Step 2: Fill the temporary page buffer with new data
-    for (uint16_t i = 0; i < SPM_PAGESIZE; i += 2)
+    for (uint8_t page = 0; page < num_pages; page++)
     {
-      uint16_t current_word = 0xFFFF; // Default to erased state
-      
-      if ((current_page_address + i) < (address + program_buffer_size))
-      {
-        // AVR flash is programmed in 16-bit words (little-endian)
-        current_word = *program_buffer++;
-        current_word |= (*program_buffer++) << 8;
-      }
+        uint16_t page_address = page * SPM_PAGESIZE;
 
-      // Load word into temporary page buffer
-      boot_page_fill(current_page_address + i, current_word);
+        // 1. Fill the temporary page buffer, one 16-bit word at a time
+        for (uint16_t i = 0; i < SPM_PAGESIZE; i += WORD_SIZE_BYTES)
+        {
+            uint16_t byte_offset = page_address + i;
+            uint16_t word_data;
+
+            if (byte_offset < app_size - 1)
+                word_data = pgm_read_word(&hardcoded_blinky_bin[byte_offset]);
+            else if (byte_offset == app_size - 1)
+                word_data = pgm_read_byte(&hardcoded_blinky_bin[byte_offset]) | 0xFF00; // odd last byte
+            else
+                word_data = FLASH_EMPTY_WORD; // pad the rest of the page
+
+            boot_page_fill(page_address + i, word_data);
+        }
+
+        // 2. Erase the page, 3. write the buffer to it
+        boot_page_erase(page_address);
+        boot_spm_busy_wait();
+        boot_page_write(page_address);
+        boot_spm_busy_wait();
+
+        // 4. Re-enable reading of the application (RWW) section
+        boot_rww_enable();
+
+        led_blink(1, 100); // progress: one short blink per page
     }
-
-    // Step 3: Write the page buffer to flash memory
-    boot_page_write(current_page_address);
-    boot_spm_busy_wait();
-  }
-
-  // Re-enable flash reading while programming (RWW section)
-  boot_rww_enable();
-  
-  // Restore interrupt state
-  SREG = sreg_last_state;
+    return true;
 }
 ```
 
 **Key concepts**:
-- **Page-based programming**: Flash memory must be written in fixed-size pages (128 bytes for ATmega328P)
-- **Erase before write**: Each page must be erased before new data can be written
-- **Word-aligned data**: AVR processes flash data as 16-bit words, not individual bytes
-- **Critical sections**: Interrupts must be disabled during flash operations
+- **Page-based programming**: Flash memory is written in whole pages (128 bytes on the ATmega328P)
+- **Erase before write**: Each page must be erased (all bits set to 1) before it can be programmed
+- **Word-aligned data**: The page buffer is filled with 16-bit little-endian words, so an odd final byte is padded with `0xFF`
+- **RWW re-enable**: After programming, the application section must be re-enabled before code there can be read or executed
 
 ### The Bootloader Logic
 
 ```c
 int main(void)
 {
-  DDRB |= (1 << PB5); // Configure LED for status indication
+    // Use the bootloader's own interrupt vector table while it runs
+    MCUCR = _BV(IVCE);
+    MCUCR = _BV(IVSEL);
 
-  // Check if user application exists by examining the reset vector
-  // Empty flash reads as 0xFFFF, programmed flash will have actual code
-  if (pgm_read_word(0) == 0xFFFF)
-  {
-    // Visual indication: bootloader is installing application
-    // Slow blinks distinguish bootloader activity from application activity
-    for (uint8_t i = 0; i < 2; i++)
+    // Make sure a watchdog left running by the application cannot reset us
+    cli();
+    MCUSR &= ~_BV(WDRF);
+    WDTCSR |= _BV(WDCE) | _BV(WDE);
+    WDTCSR = 0;
+    sei();
+
+    if (!user_app_exists())
     {
-      PORTB &= ~(1 << PB5); // LED off
-      _delay_ms(2000);
-      PORTB |= 1 << PB5;    // LED on
-      _delay_ms(100);
+        led_init();
+        if (!load_blinky_app())
+        {
+            while (true) // failure: 5 fast blinks, pause, repeat
+            {
+                led_blink(FAILURE_BLINKS_COUNT, FAILURE_BLINK_DELAY_MS);
+                _delay_ms(2000);
+            }
+        }
     }
 
-    // Install the hardcoded application to address 0x0000
-    // This is exactly what a real bootloader does with received firmware
-    write_program(0x00000, hardcoded_blinky_bin, sizeof(hardcoded_blinky_bin));
-  }
+    jump_to_user_app();
+}
 
-  // Transfer control to the user application
-  // This is how bootloaders "launch" the main application
-  __asm__ __volatile__("jmp 0");
+static void __attribute__((noreturn)) jump_to_user_app(void)
+{
+    wdt_disable();
+    MCUCR = _BV(IVCE); // move interrupt vectors back to 0x0000
+    MCUCR = 0;
+    cli();
+    UCSR0B = 0;
+    __asm__ __volatile__("clr r1\n\t" "jmp %0" : : "i"(USER_APP_START_ADDR));
+    __builtin_unreachable();
 }
 ```
 
 **The process**:
-1. **Check for existing application**: Read the reset vector at address 0x0000
-2. **Install if needed**: If flash is empty (0xFFFF), program the hardcoded binary
-3. **Jump to application**: Transfer control to address 0x0000 where the application starts
+1. **Take over the vectors**: Point the interrupt vector table at the boot section while the bootloader runs
+2. **Check for an existing application**: Read the reset vector at address `0x0000`
+3. **Install if needed**: If flash is empty (`0xFFFF`), program the hardcoded binary page by page
+4. **Jump to the application**: Restore the vector table to `0x0000`, clear `r1` (which the C runtime expects to be zero) and jump to address `0x0000`
 
 ### Observing the Results
 
-When you run this bootloader:
+Flash it with `cmake --build build --target hardcoded_bootloader_flash`. avrdude erases the whole chip before programming, so the application section starts empty:
 
-1. **First boot**: LED blinks slowly (2 times) → bootloader installs blinky → LED blinks fast continuously
-2. **Subsequent boots**: LED immediately starts blinking fast (application already installed)
+1. **First boot**: the bootloader finds empty flash, writes blinky (162 bytes = 2 pages, one short LED blink per page) and jumps to it. The LED then toggles every 100 ms.
+2. **Subsequent boots**: the bootloader sees a valid reset vector and jumps to blinky immediately.
 
 This demonstrates the complete bootloader cycle: detect missing firmware, install firmware, run firmware.
 

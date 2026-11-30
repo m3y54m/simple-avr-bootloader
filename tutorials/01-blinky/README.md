@@ -9,8 +9,6 @@ Let's walk through the complete journey from C source code to a binary that runs
 We'll start with the simplest possible AVR program - a blinking LED. This helps verify your toolchain is working and demonstrates the basic structure:
 
 ```c
-#define F_CPU 16000000UL
-
 #include <avr/io.h>
 #include <util/delay.h>
 
@@ -30,18 +28,24 @@ int main(void)
 
 This program simply toggles pin PB5 (Arduino pin 13) every 100ms, creating a visible blink.
 
+> [!NOTE]
+> `_delay_ms()` needs to know the CPU clock, which is given by the `F_CPU` macro. It is not defined in
+> [`main.c`](main.c); instead it is passed on the command line (`-DF_CPU=16000000UL`). The CMake build
+> does the same, using the value from [`cmake/board-config.cmake`](../../cmake/board-config.cmake).
+
 ### Step 2: Compilation - Source to Object Code
 
 The first step is **compilation** - converting your C source code into machine code that the AVR processor understands:
 
 ```bash
 cd tutorials/01-blinky
-mkdir build
-avr-gcc -Wall -Os -mmcu=atmega328p -std=c11 -o build/main.o -c main.c
+mkdir -p build
+avr-gcc -Wall -Os -mmcu=atmega328p -std=c11 -DF_CPU=16000000UL -o build/main.o -c main.c
 ```
 
 **What this does**: 
 - `-mmcu=atmega328p` tells the compiler to generate code specifically for the ATmega328P
+- `-DF_CPU=16000000UL` tells `<util/delay.h>` that the CPU runs at 16 MHz
 - `-Os` optimizes for size (crucial for microcontrollers with limited flash)
 - `-c` compiles to object code without linking
 - The output `main.o` contains machine code but isn't executable yet
@@ -146,6 +150,10 @@ Here is the content of the output `.bin` file for the blinky program (shown in a
 Here is the content of the output `.hex` file for the blinky program (see [Intel HEX File Format](https://microchipdeveloper.com/ipe:sqtp-hex-file-format)):
 
 ![image](https://github.com/m3y54m/simple-avr-bootloader/assets/1549028/43bb30ea-5cfd-4bab-9002-a3bfe7651469)
+
+You don't have to type these commands yourself: `cmake --build --preset default` runs the same steps
+for every image and puts `blinky.elf`, `blinky.hex`, `blinky.bin` and `blinky.map` in
+`build/tutorials/01-blinky/`.
 
 This build process is exactly what happens when you create firmware for bootloader updates - your application gets compiled into a binary file that the bootloader can program into flash memory.
 

@@ -1,4 +1,9 @@
-# Simple AVR Bootloader Tutorial 
+# Simple AVR Bootloader Tutorial
+
+[![Firmware](https://github.com/m3y54m/simple-avr-bootloader/actions/workflows/firmware.yml/badge.svg)](https://github.com/m3y54m/simple-avr-bootloader/actions/workflows/firmware.yml)
+[![Python tools](https://github.com/m3y54m/simple-avr-bootloader/actions/workflows/python.yml/badge.svg)](https://github.com/m3y54m/simple-avr-bootloader/actions/workflows/python.yml)
+[![C format](https://github.com/m3y54m/simple-avr-bootloader/actions/workflows/format.yml/badge.svg)](https://github.com/m3y54m/simple-avr-bootloader/actions/workflows/format.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 This repository is designed to teach you, step by step, how bootloaders work and how to write your own customized bootloader for an AVR microcontroller.
 
@@ -39,18 +44,23 @@ AVR microcontrollers have a clever feature called **self-programming** - they ca
 
 ```
 .
-├── cmake/              Toolchain file, board/fuse/memory-map config, build helpers
+├── cmake/                  Toolchain file, board/fuse/memory-map config, build helpers
 ├── lib/
-│   ├── sup/            Simple UART Protocol — MCU-side C library
-│   └── boot_sync/      Shared SRAM flag between app and bootloader
-├── tutorials/          Step-by-step examples, each with its own README
+│   ├── sup/                Simple UART Protocol — MCU-side C library
+│   └── boot_sync/          Shared SRAM flag between app and bootloader
+├── tutorials/              Step-by-step examples, each with its own README
 │   ├── 01-blinky/
 │   ├── 02-hardcoded-bootloader/
-│   └── 03-uart-protocol/
-├── firmware/           Complete UART bootloader + sample user application
-├── tools/uploader/     Python package: SUP host library + `avr-sup-upload` CLI
-├── tests/host/         Unit tests for lib/ built with the native compiler
-└── docs/               Protocol spec, memory map, FAQ
+│   └── 03-uart-protocol/   mcu/ (AVR side) and pc/ (host script)
+├── firmware/
+│   ├── bootloader/         Complete UART bootloader
+│   └── app/                Sample user application that can request an update
+├── tools/uploader/         Python package: SUP host library + `avr-sup-upload` CLI
+├── tests/host/             Unit tests for lib/ built with the native compiler
+├── docs/                   Protocol spec, memory map, FAQ
+├── .github/workflows/      CI: firmware build, host tests, Python, clang-format, releases
+├── CMakeLists.txt          Top-level build (adds lib/, tutorials/, firmware/)
+└── CMakePresets.json       `default` (and `windows-mingw`) configure/build presets
 ```
 
 ## Learning Path
@@ -86,7 +96,8 @@ cmake --build --preset default
 ```
 
 > [!TIP]
-> On Windows, choose a generator explicitly, e.g. `cmake --preset default -G "MinGW Makefiles"`.
+> On Windows with MinGW, use the `windows-mingw` preset instead:
+> `cmake --preset windows-mingw && cmake --build --preset windows-mingw`.
 
 Every image `<name>` has a matching `<name>_flash` target. Board settings (MCU, clock, baud rate,
 programmer, fuses, addresses) live in [`cmake/board-config.cmake`](cmake/board-config.cmake) and can
@@ -105,12 +116,19 @@ cmake --build build --target blinky_flash
 | `firmware_flash` | Flash bootloader + app together |
 | `write_fuses`, `read_fuses`, `erase_chip` | Chip maintenance |
 
-Upload firmware over UART once the bootloader is installed:
+### First-time setup of the complete bootloader
 
 ```bash
+# With an ISP programmer (USBasp by default), once per chip:
+cmake --build build --target write_fuses      # BOOTRST=0, 2 KB boot section
+cmake --build build --target firmware_flash   # bootloader + sample app
+
+# From then on, update the application over UART (no programmer needed):
 pip install -e tools/uploader
 avr-sup-upload --port /dev/ttyUSB0 --file build/firmware/app.bin
 ```
+
+See [firmware/README.md](firmware/README.md) for how the update works.
 
 ## Development
 
@@ -137,3 +155,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for coding conventions.
 - [AVR Bootloader in C - eine einfache Anleitung](https://www.mikrocontroller.net/articles/AVR_Bootloader_in_C_-_eine_einfache_Anleitung)
 - [How To Write a Simple Bootloader For AVR In C language- (Part 35/46)](https://www.engineersgarage.com/how-to-write-a-simple-bootloader-for-avr-in-c-language-part-35-46/)
 - [AVR Fuse Calculator](https://www.engbedded.com/fusecalc/)
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
