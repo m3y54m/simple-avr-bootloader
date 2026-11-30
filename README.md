@@ -16,12 +16,12 @@ If you are new to AVR programming stop here and first read this: [Getting starte
 
 A **bootloader** is a small, specialized program that runs when your microcontroller first powers up or resets. Unlike your main application (which does the actual work), the bootloader has one primary job: decide what happens next. It can either jump to your main application to run normally, or enter a special mode to update the firmware over a communication interface like UART, USB, or Ethernet - no external programmer needed!
 
-Think of it as the gatekeeper between power-on and your actual program. This separation is crucial because it provides a safe way to update your device's firmware remotely, even if the main application gets corrupted.
+Think of it as the gatekeeper between power-on and your actual program. This separation is crucial because it provides a safe way to update your device's firmware in the field without a programmer, even if the main application gets corrupted.
 
 
 ## Why Do We Need Bootloaders?
 
-Imagine you've deployed hundreds of devices in the field and discover a bug in your firmware. Without a bootloader, you'd need to physically retrieve each device and reprogram it with a dedicated programmer (like an ISP programmer). With a bootloader, you can update the firmware remotely over UART, SPI, I2C, USB, etc. or even wirelessly!
+Imagine you've deployed hundreds of devices in the field and discover a bug in your firmware. Without a bootloader, you'd need to physically retrieve each device and reprogram it with a dedicated programmer (like an ISP programmer). With a bootloader, the device can accept new firmware over a communication link it already has, with no programmer attached. Board-level interfaces such as UART, SPI, I2C or USB are short-range: they update devices on the bench or through a host computer or gateway. Updating devices that are far away (over-the-air) additionally needs a longer-range link such as RS-485, CAN, Ethernet, Wi-Fi, Bluetooth, LoRa or cellular, which delivers the new image to the bootloader. This repository uses UART.
 
 
 ## How Does an AVR Bootloader Work?
