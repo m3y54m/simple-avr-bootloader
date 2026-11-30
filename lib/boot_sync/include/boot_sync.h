@@ -16,7 +16,7 @@
  * - Cleared by bootloader after processing
  *
  * Memory Layout:
- * - Location: 0x08F8 (SRAM)
+ * - Location: 0x08F8 (SRAM), set by BOOT_FLAG_ADDRESS in cmake/board-config.cmake
  * - Size: 4 bytes
  * - Access: Volatile (can be modified by ISR or different execution contexts)
  *
@@ -33,7 +33,8 @@
  * @note Both bootloader and application must use the same memory location
  *
  * @warning Incorrect configuration may prevent proper bootloader operation
- * @warning Ensure linker scripts for both app and bootloader reserve this location
+ * @warning Both app and bootloader must link the `boot_sync` CMake target, which
+ * places the .bootflag section at the configured address
  *
  * @author m3y54m
  * @version 1.0.0

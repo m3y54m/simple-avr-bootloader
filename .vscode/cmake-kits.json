@@ -1,7 +1,7 @@
 [
   {
     "name": "AVR-GCC",
-    "toolchainFile": "${workspaceFolder}/toolchain-avr.cmake",
+    "toolchainFile": "${workspaceFolder}/cmake/toolchain-avr.cmake",
     "preferredGenerator": {
       "name": "MinGW Makefiles"
     }
