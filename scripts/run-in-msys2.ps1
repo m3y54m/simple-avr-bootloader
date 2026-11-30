@@ -1,8 +1,13 @@
-# Build the pinned simavr release on Windows by running scripts/build-simavr.sh inside MSYS2 UCRT64.
+# Run a bash script from this repository inside MSYS2 UCRT64 (used for the simavr and test harness builds).
+#
+#   powershell -File scripts/run-in-msys2.ps1 scripts/build-simavr.sh
 #
 # MSYS2 is found via $env:MSYS2_ROOT (default C:\msys64). Install it with:
 #   winget install --id MSYS2.MSYS2
 # On a fresh MSYS2 install, update it once first (in an MSYS2 shell): pacman -Syu
+param(
+    [Parameter(Mandatory = $true, Position = 0)][string]$Script
+)
 $ErrorActionPreference = 'Stop'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -23,5 +28,5 @@ $packages = @(
     'mingw-w64-ucrt-x86_64-libelf', 'mingw-w64-ucrt-x86_64-pkgconf'
 ) -join ' '
 
-& $bash -lc "pacman -S --needed --noconfirm $packages && '$rootUnix/scripts/build-simavr.sh'"
+& $bash -lc "pacman -S --needed --noconfirm $packages && cd '$rootUnix' && bash '$Script'"
 exit $LASTEXITCODE

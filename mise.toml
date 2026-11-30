@@ -29,7 +29,7 @@ _.python.venv = { path = ".venv", create = true }
 [tasks.setup-simavr]
 description = "Build simavr v1.8 from source into .tools/simavr (no-op once built)"
 run = "bash scripts/build-simavr.sh"
-run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-simavr.ps1"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-in-msys2.ps1 scripts/build-simavr.sh"
 
 [tasks.setup-python]
 description = "Install the host tools and linters into .venv"
@@ -45,14 +45,27 @@ description = "Build all firmware images into build/"
 run = ["cmake --preset default", "cmake --build --preset default"]
 run_windows = ["cmake --preset windows-mingw", "cmake --build --preset windows-mingw"]
 
+[tasks.build-sim]
+description = "Build the simavr test harness into build-sim/"
+depends = ["setup-simavr"]
+run = "bash scripts/build-sim-harness.sh"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-in-msys2.ps1 scripts/build-sim-harness.sh"
+
+[tasks.test-sim]
+description = "Run the hardware-free bootloader tests in simavr (needs the firmware in build/)"
+depends = ["setup-python", "build-sim"]
+env = { AVR_SIM_REQUIRED = "1" }
+run = "pytest tests/sim -v"
+
 [tasks.test]
-description = "Run host C unit tests and Python tests"
-depends = ["setup-python"]
+description = "Run everything: host C tests, Python tests and the simavr bootloader tests"
+depends = ["setup-python", "build"]
 run = [
   "cmake -S tests/host -B build-host-tests",
   "cmake --build build-host-tests",
   "ctest --test-dir build-host-tests --output-on-failure",
   "pytest tools/uploader",
+  { task = "test-sim" }, # after `build`, which provides the firmware images
 ]
 
 [tasks.check]

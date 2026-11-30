@@ -54,7 +54,7 @@ if [ ${#missing[@]} -gt 0 ]; then
             echo "  Arch:          sudo pacman -S base-devel git libelf" >&2
             ;;
         macos) echo "  brew install git pkg-config libelf   (and: xcode-select --install)" >&2 ;;
-        windows) echo "  Run scripts/build-simavr.ps1 from PowerShell; it installs these in MSYS2." >&2 ;;
+        windows) echo "  Run: powershell -File scripts/run-in-msys2.ps1 scripts/build-simavr.sh (installs these in MSYS2)" >&2 ;;
     esac
     exit 1
 fi
