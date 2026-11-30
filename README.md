@@ -55,10 +55,12 @@ AVR microcontrollers have a clever feature called **self-programming** - they ca
 ├── firmware/
 │   ├── bootloader/         Complete UART bootloader
 │   └── app/                Sample user application that can request an update
-├── scripts/                Dev setup helpers (simavr build for Linux/macOS/Windows, format check)
+├── scripts/                Dev setup helpers (simavr and test harness builds for Linux/macOS/Windows, format check)
 ├── tools/uploader/         Python package: SUP host library + `avr-sup-upload` CLI
-├── tests/host/             Unit tests for lib/ built with the native compiler
-├── docs/                   Protocol spec, memory map, FAQ
+├── tests/
+│   ├── host/               Unit tests for lib/ built with the native compiler
+│   └── sim/                Hardware-free bootloader tests: real firmware + real uploader in simavr
+├── docs/                   Protocol spec, memory map, testing guide, FAQ
 ├── .github/workflows/      CI: firmware build, host tests, Python, clang-format, releases
 ├── mise.toml / mise.lock   Pinned dev tools and tasks (`mise run bootstrap`, `build`, `test`, `check`)
 ├── bin/mise                Launcher that installs the pinned mise (Linux/macOS)
@@ -79,6 +81,7 @@ Reference documentation:
 
 - [SUP protocol specification](docs/protocol.md)
 - [Memory map and fuse configuration](docs/memory-map.md)
+- [Testing, including the simulator-based bootloader tests](docs/testing.md)
 - [FAQ](docs/faq.md)
 
 ## Hardware and Software Requirements
@@ -103,12 +106,14 @@ code, and the tutorials show byte-exact output. Install it from your system pack
 
 [mise](https://mise.jdx.dev) installs pinned CMake, Python and avrdude versions (see [`mise.toml`](mise.toml) and
 the checksummed [`mise.lock`](mise.lock)) and builds the [simavr](https://github.com/buserror/simavr) **v1.8** AVR
-simulator once, because simavr publishes no binaries and Debian/Ubuntu still ship the older 1.6.
+simulator once, because simavr publishes no binaries and Debian/Ubuntu still ship the older 1.6. The simulator
+runs the real bootloader and application images, so firmware updates can be tested [without hardware](docs/testing.md).
 
 ```bash
 ./bin/mise run bootstrap   # Linux/macOS, installs the pinned mise on first use; or: mise run bootstrap
 mise run build             # all firmware images -> build/
-mise run test              # host C tests + Python tests
+mise run test              # host C tests + Python tests + bootloader tests in the simulator
+mise run test-sim          # only the simulator tests (see docs/testing.md)
 mise run check             # ruff + clang-format
 ```
 
@@ -169,8 +174,8 @@ See [firmware/README.md](firmware/README.md) for how the update works.
 
 ## Development
 
-With [mise](#developer-setup-with-mise-optional-but-recommended): `mise run test` and `mise run check`.
-Without it:
+With [mise](#developer-setup-with-mise-optional-but-recommended): `mise run test` (everything) and `mise run check`.
+Tests are described in [docs/testing.md](docs/testing.md). Without mise:
 
 ```bash
 # C unit tests for lib/ (native compiler)
@@ -180,6 +185,11 @@ ctest --test-dir build-host-tests --output-on-failure
 # Python tools
 pip install -e "tools/uploader[dev]"
 pytest tools/uploader && ruff check . && ruff format --check .
+
+# Bootloader tests in simavr: build the firmware first, then simavr v1.8 and the harness
+cmake --preset default && cmake --build --preset default
+scripts/build-simavr.sh && scripts/build-sim-harness.sh   # on Windows: scripts/run-in-msys2.ps1 <script>
+AVR_SIM_REQUIRED=1 pytest tests/sim
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for coding conventions.

@@ -1,4 +1,8 @@
-name: Dev environment
+name: Dev environment and simulation
+
+# Proves the mise-based setup on all three operating systems and runs the hardware-free bootloader
+# tests (tests/sim) in simavr on each of them. Firmware is built once on Linux (it needs avr-gcc);
+# macOS and Windows run the simulation against those exact images.
 
 on:
   push:
@@ -8,8 +12,37 @@ on:
   workflow_dispatch:
 
 jobs:
+  firmware:
+    name: Build firmware images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install AVR toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake gcc-avr binutils-avr avr-libc
+
+      - name: Build
+        run: |
+          cmake --preset default
+          cmake --build --preset default
+
+      # Only what the simulation tests read. The common parent is build/, so the layout is preserved.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sim-firmware
+          path: |
+            build/firmware/bootloader.hex
+            build/firmware/bootloader.bin
+            build/firmware/app.hex
+            build/firmware/app.bin
+            build/tutorials/01-blinky/blinky.bin
+          if-no-files-found: error
+
   bootstrap:
-    name: mise bootstrap (${{ matrix.os }})
+    name: mise bootstrap and simulation (${{ matrix.os }})
+    needs: firmware
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -44,7 +77,7 @@ jobs:
             mingw-w64-ucrt-x86_64-libelf
             mingw-w64-ucrt-x86_64-pkgconf
 
-      - name: Point scripts/build-simavr.ps1 at MSYS2
+      - name: Point scripts/run-in-msys2.ps1 at MSYS2
         if: runner.os == 'Windows'
         shell: pwsh
         run: echo "MSYS2_ROOT=${{ steps.msys2.outputs.msys2-location }}" >> $env:GITHUB_ENV
@@ -63,9 +96,22 @@ jobs:
       - name: Bootstrap (builds simavr, installs Python tools)
         run: mise run bootstrap
 
+      # Linux has the AVR toolchain: build, run all tests (incl. simulation) and the lint checks.
       - name: Build, test and check (Linux)
         if: runner.os == 'Linux'
         run: |
           mise run build
           mise run test
           mise run check
+
+      # macOS and Windows reuse the Linux-built firmware images.
+      - name: Download firmware images
+        if: runner.os != 'Linux'
+        uses: actions/download-artifact@v4
+        with:
+          name: sim-firmware
+          path: build
+
+      - name: Simulation tests (macOS, Windows)
+        if: runner.os != 'Linux'
+        run: mise run test-sim

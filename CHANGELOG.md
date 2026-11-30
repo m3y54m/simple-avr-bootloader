@@ -26,6 +26,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `bin/mise` launcher, and `scripts/build-simavr.{sh,ps1}`, which build simavr v1.8 (pinned by commit) from source on
   Linux, macOS and Windows (MSYS2) into `.tools/simavr`.
 - `Dev environment` CI workflow that runs the bootstrap on Linux, macOS and Windows.
+- Hardware-free bootloader tests (`tests/sim`): a simavr harness (`avr_sim_harness.c`, UART over stdin/stdout, works
+  on Linux, macOS and Windows) runs the real bootloader and app images, and pytest drives them with the real
+  `avr_sup.uploader`. Scenarios: boot without update, successful update, many image sizes, repeated updates, largest
+  and oversized images, and a corrupted frame that is retried. `mise run build-sim` and `mise run test-sim` run them.
+- `docs/testing.md` describing the test layers, the simulation and its limits (simavr 1.8 lacks `BOOTRST` and `IVSEL`
+  modelling, which the harness emulates).
+- CI runs the simulation tests on Linux, macOS and Windows; the firmware is built once on Linux and shared.
+
+### Changed (testing)
+- `mise run test` now runs everything, including the simulator tests, and therefore needs the AVR toolchain.
+- `scripts/build-simavr.ps1` became `scripts/run-in-msys2.ps1 <script>` so it can also run the harness build.
+- The CI workflow `Dev environment` is now `Dev environment and simulation`.
 
 ### Fixed
 - Python tools CI no longer fails on `ubuntu-latest` (Ubuntu 26.04 has no Python 3.9); the minimum Python is now 3.10.

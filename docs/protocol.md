@@ -9,6 +9,9 @@ this document:
 | MCU (C) | [`lib/sup`](../lib/sup) | [`tests/host/test_sup.c`](../tests/host/test_sup.c) |
 | Host (Python) | [`tools/uploader/src/avr_sup/sup.py`](../tools/uploader/src/avr_sup/sup.py) | [`tools/uploader/tests`](../tools/uploader/tests) |
 
+The complete update sequence below is tested end to end, with the real bootloader and uploader, by the
+[simulation tests](testing.md#simulation-tests).
+
 ## Frame format
 
 ```

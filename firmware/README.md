@@ -37,3 +37,9 @@ avr-sup-upload --port /dev/ttyUSB0 --file build/firmware/app.bin
 > Upload `app.bin` (or another application that handles `CMD_FW_UPDATE`) to keep the device
 > updatable over UART. Applications like `blinky.bin` cannot start the bootloader themselves, so
 > you will need the ISP programmer again to recover.
+
+## Testing without hardware
+
+`mise run test-sim` runs the real `bootloader` and `app` images in the simavr simulator and updates them with the
+real uploader: successful updates of many sizes, repeated updates, an oversized image, corrupted frames and more.
+See [docs/testing.md](../docs/testing.md).
