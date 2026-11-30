@@ -1,0 +1,53 @@
+name: Firmware
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    name: Build AVR firmware
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install AVR toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-avr binutils-avr avr-libc cmake
+
+      - name: Configure
+        run: cmake --preset default
+
+      - name: Build
+        run: cmake --build --preset default
+
+      - name: Upload firmware images
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-images
+          path: |
+            build/firmware/*.hex
+            build/firmware/*.bin
+            build/tutorials/**/*.hex
+            build/tutorials/**/*.bin
+          if-no-files-found: error
+
+  host-tests:
+    name: Host unit tests (lib/)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S tests/host -B build-host-tests
+
+      - name: Build
+        run: cmake --build build-host-tests
+
+      - name: Test
+        run: ctest --test-dir build-host-tests --output-on-failure
