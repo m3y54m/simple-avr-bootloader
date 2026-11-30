@@ -79,6 +79,10 @@ git clone --quiet --depth 1 -c advice.detachedHead=false --branch "$SIMAVR_TAG" 
 actual="$(git -C "$WORK/simavr" rev-parse HEAD)"
 [ "$actual" = "$SIMAVR_COMMIT" ] || die "tag $SIMAVR_TAG points to $actual, expected $SIMAVR_COMMIT"
 
+# simavr's own Makefile builds with -Werror, which turns new warnings from compilers newer than the
+# release (e.g. GCC 16 on MSYS2 flags avr_usb.c) into build failures. Drop it from the pinned sources.
+sed -i.bak '/^CFLAGS[[:space:]]*+=[[:space:]]*-Werror[[:space:]]*$/d' "$WORK/simavr/simavr/Makefile"
+
 # ---------------------------------------------------------------------------
 # Build and install (simavr's install target uses DESTDIR; PREFIX only feeds rpath and .pc files)
 # ---------------------------------------------------------------------------
