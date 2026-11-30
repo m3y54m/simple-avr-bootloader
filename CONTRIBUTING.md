@@ -1,0 +1,30 @@
+# Contributing
+
+Thanks for helping improve this tutorial! Please keep changes small and focused.
+
+## Project conventions
+
+- **C code** follows [`.clang-format`](.clang-format). Run `clang-format -i <files>` before committing;
+  CI checks this with `clang-format --dry-run --Werror`.
+- **Python code** is linted and formatted with [ruff](https://docs.astral.sh/ruff/) using [`ruff.toml`](ruff.toml).
+- **Hardware settings** (MCU, clock, baud, fuses, addresses) belong in
+  [`cmake/board-config.cmake`](cmake/board-config.cmake), not in individual `CMakeLists.txt` or source files.
+- **New firmware images** use `avr_add_executable()` from [`cmake/avr-helpers.cmake`](cmake/avr-helpers.cmake)
+  so they get `.hex`/`.bin`/`.map` output and a `<name>_flash` target automatically.
+- **Code shared by several images** goes in `lib/<name>/` with `include/` and `src/` folders and its own CMake target.
+- **Protocol changes** must update [`docs/protocol.md`](docs/protocol.md), the C library (`lib/sup`), the Python
+  package (`tools/uploader`), and the tests on both sides.
+- Do not commit build outputs (`*.hex`, `*.bin`, `*.elf`); CI publishes them as artifacts and on releases.
+
+## Before opening a pull request
+
+```bash
+cmake --preset default && cmake --build --preset default
+cmake -S tests/host -B build-host-tests && cmake --build build-host-tests && ctest --test-dir build-host-tests
+pip install -e "tools/uploader[dev]" && pytest tools/uploader && ruff check . && ruff format --check .
+```
+
+## Releases
+
+Push a tag such as `v1.1.0`. The release workflow builds all images and attaches the `.hex`/`.bin`
+files to a GitHub Release. Add the changes to [CHANGELOG.md](CHANGELOG.md) first.
