@@ -21,7 +21,9 @@ Think of it as the gatekeeper between power-on and your actual program. This sep
 
 ## Why Do We Need Bootloaders?
 
-Imagine you've deployed hundreds of devices in the field and discover a bug in your firmware. Without a bootloader, you'd need to physically retrieve each device and reprogram it with a dedicated programmer (like an ISP programmer). With a bootloader, the device can accept new firmware over a communication link it already has, with no programmer attached. Board-level interfaces such as UART, SPI, I2C or USB are short-range: they update devices on the bench or through a host computer or gateway. Updating devices that are far away (over-the-air) additionally needs a longer-range link such as RS-485, CAN, Ethernet, Wi-Fi, Bluetooth, LoRa or cellular, which delivers the new image to the bootloader. This repository uses UART.
+Imagine you've deployed hundreds of devices in the field and discover a bug in your firmware. Without a bootloader, you'd need to physically retrieve each device and reprogram it with a dedicated programmer (like an ISP programmer).
+
+With a bootloader, the device can accept new firmware over a communication link it already has, with no programmer attached. Board-level interfaces such as UART, SPI, I2C or USB are short-range: they update devices on the bench or through a host computer or gateway. Updating devices that are far away (over-the-air) additionally needs a longer-range link such as RS-485, CAN, Ethernet, Wi-Fi, Bluetooth, LoRa or cellular, which delivers the new image to the bootloader. This repository uses UART.
 
 
 ## How Does an AVR Bootloader Work?
