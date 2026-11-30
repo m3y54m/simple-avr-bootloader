@@ -4,9 +4,9 @@ build/
 # Ignore the .vscode directory by default...
 .vscode/*
 
-# ...but do NOT ignore the cmake-kits.json file and the parent folder
+# ...but share the recommended extensions
 !.vscode/
-!/.vscode/cmake-kits.json
+!/.vscode/extensions.json
 
 # Ignore Python cache files
 __pycache__/

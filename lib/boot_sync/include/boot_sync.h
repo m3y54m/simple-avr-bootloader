@@ -106,7 +106,7 @@
  * - volatile: Prevents compiler optimizations, ensures memory access
  *
  * @note Both bootloader and application must link this at the same address
- * @note Linker script must define .bootflag section at fixed location
+ * @note The boot_sync CMake target places .bootflag at BOOT_FLAG_ADDRESS
  *
  * @warning Do not access this variable directly; use provided functions
  */

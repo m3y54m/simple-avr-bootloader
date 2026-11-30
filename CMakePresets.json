@@ -7,9 +7,17 @@
       "displayName": "AVR (atmega328p)",
       "binaryDir": "${sourceDir}/build",
       "toolchainFile": "${sourceDir}/cmake/toolchain-avr.cmake"
+    },
+    {
+      "name": "windows-mingw",
+      "inherits": "default",
+      "displayName": "AVR (atmega328p) - Windows, MinGW Makefiles",
+      "generator": "MinGW Makefiles",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
     }
   ],
   "buildPresets": [
-    { "name": "default", "configurePreset": "default" }
+    { "name": "default", "configurePreset": "default" },
+    { "name": "windows-mingw", "configurePreset": "windows-mingw" }
   ]
 }
